@@ -1,0 +1,7 @@
+# Logs from the scripts (local only)
+fusion-tools/logs/
+*.log
+
+# Freebuff project files
+.freebuff/
+AGENTS.md
