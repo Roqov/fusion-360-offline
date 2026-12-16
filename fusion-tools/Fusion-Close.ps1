@@ -1,6 +1,7 @@
 param(
     [int]$SyncSeconds = 180,
     [string]$BackupRoot = 'D:\FusionBackup\auto',
+    [int]$KeepBackups = 2,
     [switch]$SkipClose
 )
 
@@ -24,7 +25,7 @@ Get-ChildItem $logDir -File | Sort-Object LastWriteTime -Descending | Select-Obj
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Log 'Not administrator: restarting with the UAC prompt.'
-    $more = "-SyncSeconds $SyncSeconds -BackupRoot `"$BackupRoot`""
+    $more = "-SyncSeconds $SyncSeconds -BackupRoot `"$BackupRoot`" -KeepBackups $KeepBackups"
     if ($SkipClose) { $more = "$more -SkipClose" }
     Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" $more"
     exit
@@ -217,6 +218,21 @@ try {
                 }
             }
             Log ('Backup done: {0} files ({1} copied, {2} linked, {3} failed), {4:N1} MB new. Folder: {5}' -f ($copied + $linked + $failed), $copied, $linked, $failed, ($newBytes / 1MB), $dst)
+
+            # Keep only the newest backups. Hard links keep the shared files in the
+            # newer folders, so old folders can be removed safely.
+            $all = @(Get-ChildItem $backupsRoot -Directory | Sort-Object Name -Descending)
+            if ($KeepBackups -ge 1 -and $all.Count -gt $KeepBackups) {
+                foreach ($oldDir in ($all | Select-Object -Skip $KeepBackups)) {
+                    if ($oldDir.FullName -eq $dst) { continue }
+                    try {
+                        Remove-Item -LiteralPath $oldDir.FullName -Recurse -Force -ErrorAction Stop
+                        Log ('Old backup removed: {0}' -f $oldDir.FullName)
+                    } catch {
+                        Log ('Old backup not removed: {0} ({1})' -f $oldDir.FullName, $_.Exception.Message)
+                    }
+                }
+            }
         } catch {
             Log ('Backup ERROR: {0}' -f $_.Exception.Message)
         }

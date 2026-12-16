@@ -53,6 +53,9 @@ Fusion-Close.ps1 -SyncSeconds 300
 # Put the backups somewhere else (default D:\FusionBackup\auto)
 Fusion-Close.ps1 -BackupRoot "E:\FusionBackup"
 
+# Keep 3 backups instead of 2
+Fusion-Close.ps1 -KeepBackups 3
+
 # Open the internet and leave Fusion running (good for a cloud backup)
 Fusion-Close.ps1 -SkipClose
 ```
@@ -66,8 +69,10 @@ kept on this computer, after the upload. If the backup drive is not ready, the
 script uses `%USERPROFILE%\FusionBackup\auto` instead and writes that to the log.
 
 Files that did not change since the previous backup are hard links to it, so
-they take no extra disk space. Only new data is copied. Old backup folders are
-not deleted by the script.
+they take no extra disk space. Only new data is copied. The script keeps the
+newest 2 backup folders in `D:\FusionBackup\auto` (`-KeepBackups`) and removes
+the older ones. Shared files stay in the newer folders and do not take space
+again.
 
 ## Sync check on close
 
